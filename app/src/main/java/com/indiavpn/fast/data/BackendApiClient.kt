@@ -23,6 +23,12 @@ data class BackendRegistration(
 )
 
 /**
+ * The control API answered, but with an error status. Network problems (no connection, DNS, timeout) throw other
+ * IOExceptions, never this one, so callers can tell "server said no" from "could not reach the server".
+ */
+class BackendHttpException(val statusCode: Int, message: String) : java.io.IOException(message)
+
+/**
  * Talks to your /backend control API (see that folder for the server-side
  * code). AppSettings.backendApiUrl is always set in a real build (it falls
  * back to the compiled-in BuildConfig.DEFAULT_BACKEND_API_URL), so this is
@@ -52,7 +58,7 @@ class BackendApiClient {
     suspend fun fetchServers(baseUrl: String): List<Server> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${baseUrl.trimEnd('/')}/api/servers").get().build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
+            if (!response.isSuccessful) throw BackendHttpException(response.code, "HTTP ${response.code}")
             val body = response.body?.string() ?: throw java.io.IOException("Empty response")
             val array = JSONArray(body)
             (0 until array.length()).map { i ->
@@ -78,7 +84,7 @@ class BackendApiClient {
     suspend fun fetchMyIp(baseUrl: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${baseUrl.trimEnd('/')}/api/myip").get().build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
+            if (!response.isSuccessful) throw BackendHttpException(response.code, "HTTP ${response.code}")
             val body = response.body?.string() ?: throw java.io.IOException("Empty response")
             JSONObject(body).getString("ip")
         }
@@ -99,7 +105,7 @@ class BackendApiClient {
                 val responseBody = response.body?.string() ?: throw java.io.IOException("Empty response")
                 if (!response.isSuccessful) {
                     val err = runCatching { JSONObject(responseBody).optString("error") }.getOrNull()
-                    throw java.io.IOException(err ?: "HTTP ${response.code}")
+                    throw BackendHttpException(response.code, err ?: "HTTP ${response.code}")
                 }
                 val o = JSONObject(responseBody)
                 BackendRegistration(
@@ -131,7 +137,7 @@ class BackendApiClient {
                 val responseBody = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val err = runCatching { JSONObject(responseBody).optString("error") }.getOrNull()
-                    throw java.io.IOException(err ?: "HTTP ${response.code}")
+                    throw BackendHttpException(response.code, err ?: "HTTP ${response.code}")
                 }
             }
         }

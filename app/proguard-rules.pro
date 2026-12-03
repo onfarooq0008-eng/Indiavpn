@@ -29,6 +29,7 @@
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);
+    public static int i(...);
 }
 
 # Yandex Mobile Ads SDK -- the ONLY ad SDK in the app. Yandex's integration guide asks for no extra rules; this keeps the

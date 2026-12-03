@@ -7,6 +7,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import android.text.Editable
 import android.text.TextWatcher
 import android.content.res.ColorStateList
@@ -30,6 +31,7 @@ import com.indiavpn.fast.ads.AdsManager
 import com.indiavpn.fast.ads.NativeAdSlot
 import com.indiavpn.fast.data.AppSettings
 import com.indiavpn.fast.data.BackendApiClient
+import com.indiavpn.fast.data.BackendHttpException
 import com.indiavpn.fast.data.Server
 import com.indiavpn.fast.data.ServerCache
 import com.indiavpn.fast.data.ServerSource
@@ -37,6 +39,7 @@ import com.indiavpn.fast.databinding.ActivityMainBinding
 import com.indiavpn.fast.util.ConnectivityCheckUtil
 import com.indiavpn.fast.util.NotificationHelper
 import com.indiavpn.fast.util.IpLookup
+import com.indiavpn.fast.util.NetworkUtil
 import com.indiavpn.fast.util.PingUtil
 import com.indiavpn.fast.util.SpeedTest
 import com.indiavpn.fast.util.ThemeUtil
@@ -208,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         updateTabs()
         // After a theme switch the activity is recreated: restore the tab and don't auto-connect again.
         showTab(
-            if (savedInstanceState != null) Tab.values()[savedInstanceState.getInt(STATE_TAB, 0).coerceIn(0, Tab.values().size - 1)]
+            if (savedInstanceState != null) Tab.entries[savedInstanceState.getInt(STATE_TAB, 0).coerceIn(0, Tab.entries.size - 1)]
             else tabFromIntent(intent)
         )
 
@@ -458,9 +461,8 @@ class MainActivity : AppCompatActivity() {
             tunnelManager.syncStateFromBackend()
             updateStatusCard()
             updateActionButton()
-            Toast.makeText(
-                this, "$failureMessage: ${result.exceptionOrNull()?.message ?: "unknown error"}", Toast.LENGTH_LONG
-            ).show()
+            Log.w(TAG, "$failureMessage: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+            Toast.makeText(this, "$failureMessage. Please try again.", Toast.LENGTH_LONG).show()
             return false
         }
         onDisconnected() // UI first -- releasing the backend lease below can take a network round trip
@@ -738,6 +740,7 @@ class MainActivity : AppCompatActivity() {
     /** Power button while disconnected: reconnect to the last used location if there is
      *  one, otherwise fall back to a reachable server. */
     private fun connectToPreferred() {
+        if (!hasInternetOrWarn()) return
         // "Fastest Server" option on: always connect to a random reachable server.
         if (appSettings.fastestServerMode) { connectToFastest(); return }
         val last = appSettings.lastConnectedServerId?.let { id ->
@@ -750,6 +753,7 @@ class MainActivity : AppCompatActivity() {
      *  everyone piling onto the lowest-ping box). While connected it hops to a different one. */
     private fun connectToFastest() {
         if (tunnelManager.state == TunnelState.CONNECTING || connectionFlowActive) return
+        if (tunnelManager.state != TunnelState.UP && !hasInternetOrWarn()) return
         val currentId = if (tunnelManager.state == TunnelState.UP) connectedServer?.id else null
         val usable = allServers.filter { it.enabled && it.id != currentId }
         // Prefer servers that already answered a ping; fall back to ones not tested yet.
@@ -798,6 +802,7 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
+        if (!hasInternetOrWarn()) return
         val chain = buildFailoverChain(server)
         pendingChain = chain
         connectionFlowActive = true
@@ -897,7 +902,14 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    tryNextOrFail(chain, attemptIndex, "Registration failed: ${e.message}")
+                    // Logcat gets the exception TYPE only: its text can contain the backend host name.
+                    Log.w(TAG, "registration failed: ${e.javaClass.simpleName}")
+                    if (!NetworkUtil.isOnline(this@MainActivity) || isApiUnreachable(e)) {
+                        // Every server registers through the same API, so trying another server cannot help.
+                        failConnection(friendlyError(e))
+                    } else {
+                        tryNextOrFail(chain, attemptIndex, friendlyError(e))
+                    }
                     return@launch
                 }
                 registration = reg
@@ -915,7 +927,8 @@ class MainActivity : AppCompatActivity() {
                 )
                 if (result.isFailure) {
                     releaseLeaseInBackground(reg.serverId, reg.token)
-                    tryNextOrFail(chain, attemptIndex, "Connection failed: ${result.exceptionOrNull()?.message}")
+                    Log.w(TAG, "tunnel connect failed: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+                    tryNextOrFail(chain, attemptIndex, getString(R.string.error_connection_failed))
                     return@launch
                 }
 
@@ -966,7 +979,8 @@ class MainActivity : AppCompatActivity() {
                 // Anything unexpected (key store failure, malformed config...) must end as a normal
                 // failed attempt, never as an uncaught exception that kills the app.
                 registration?.let { releaseLeaseInBackground(it.serverId, it.token) }
-                tryNextOrFail(chain, attemptIndex, "Connection failed: ${e.message}")
+                Log.w(TAG, "connect failed: ${e.javaClass.simpleName}")
+                tryNextOrFail(chain, attemptIndex, friendlyError(e))
             }
         }
     }
@@ -1027,15 +1041,40 @@ class MainActivity : AppCompatActivity() {
         if (nextIndex < chain.size) {
             beginConnection(chain, nextIndex)
         } else {
-            connectionFlowActive = false
-            pendingChain = null
-            connectedServer = null
-            updateStatusCard()
-            updateActionButton()
-            val message = errorIfLast ?: "Couldn't establish a working internet connection through any nearby server."
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            failConnection(errorIfLast ?: "Couldn't establish a working internet connection through any nearby server.")
         }
     }
+
+    /** Ends the connect flow right now (no more servers are tried) and tells the user why. */
+    private fun failConnection(message: String) {
+        connectionFlowActive = false
+        pendingChain = null
+        connectedServer = null
+        updateStatusCard()
+        updateActionButton()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    /** A fresh connect needs a network. Say so right away instead of failing deep inside the connect flow. */
+    private fun hasInternetOrWarn(): Boolean {
+        if (NetworkUtil.isOnline(this)) return true
+        Toast.makeText(this, R.string.error_no_internet, Toast.LENGTH_LONG).show()
+        return false
+    }
+
+    /** The phone could not talk to the control API at all (no network, DNS or connect failure, timeout), as opposed to the
+     *  API answering with an error status ([BackendHttpException]). */
+    private fun isApiUnreachable(e: Throwable): Boolean = e is java.io.IOException && e !is BackendHttpException
+
+    /** What the user sees when a connect step fails. The raw exception text is NEVER shown: it can contain the backend's
+     *  host name or IP (e.g. "Unable to resolve host ...") and other internals. Details go to Logcat as a type only. */
+    private fun friendlyError(e: Throwable): String = getString(
+        when {
+            !NetworkUtil.isOnline(this) || e is java.net.UnknownHostException -> R.string.error_no_internet
+            isApiUnreachable(e) -> R.string.error_server_unreachable
+            else -> R.string.error_connection_failed
+        }
+    )
 
     private fun onDisconnected() {
         connectedServer = null
@@ -1369,6 +1408,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "FastVPN-Main"
+
         /** SystemClock.elapsedRealtime() when the current VPN connection became active; 0 when not connected.
          *  Kept here (not in the Activity) so the timer keeps the real time when the screen is recreated. */
         @Volatile private var connectedSince = 0L

@@ -81,7 +81,7 @@ of the app uses it automatically, no per-device setup needed by anyone.
 
 ## 4. Ads (Yandex Mobile Ads only)
 
-Served by the **plain Yandex Mobile Ads SDK 8.7** (`com.yandex.android:mobileads`) -- the only ad SDK in the app: no mediation bundle,
+Served by the **plain Yandex Mobile Ads SDK 8** (`com.yandex.android:mobileads`) -- the only ad SDK in the app: no mediation bundle,
 no AdMob, no Start.io, no Unity, no other network. Formats: a **native** ad card on the
 Home screen and another inside the Locations list (after the first two countries). No interstitial (nothing is shown when the user
 disconnects), no rewarded ads.

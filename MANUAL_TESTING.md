@@ -81,3 +81,13 @@ ColorOS, EMUI, or similar), before considering this production-ready.
 - [ ] Steps 1-7 (Activity death, foreground service survives) -- passed
 - [ ] True process death variant -- observed and documented, gap
       (if any) understood and accepted or mitigated
+
+## Offline connect (no internet)
+
+1. Turn on airplane mode (or switch off Wi-Fi and mobile data) with the VPN disconnected.
+2. Tap the big Connect button, then also try tapping a server in the list and the "Fastest Server" row.
+3. Expected: each tap shows only "No internet connection. Please check your network and try again." No VPN permission
+   dialog, no "trying another server" messages, and **no website / host name anywhere** (not in a toast, not in a dialog).
+4. Turn the network back on and connect normally.
+5. Optional: use a Wi-Fi network that is up but has no internet. Expected: a friendly "No internet connection" or
+   "Couldn't reach the server" message, never raw error text.
