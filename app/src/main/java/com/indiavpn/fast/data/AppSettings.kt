@@ -106,11 +106,6 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("ads_accepted_v1", false)
         set(value) = prefs.edit().putBoolean("ads_accepted_v1", value).apply()
 
-    // ---- how many times the user has disconnected (every 3rd shows the interstitial, see AdsManager) ----
-    var interstitialDisconnects: Int
-        get() = prefs.getInt("interstitial_disconnects", 0)
-        set(value) = prefs.edit().putInt("interstitial_disconnects", value).apply()
-
     /** Whether the user has accepted the Privacy Policy / Terms on the consent
      *  screen shown before first use. Gates access to MainActivity. */
     var hasAcceptedTerms: Boolean

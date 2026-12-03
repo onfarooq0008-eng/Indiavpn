@@ -448,7 +448,6 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun disconnectTunnel(
         failureMessage: String,
-        showAd: Boolean = false,
         waitForLeaseRelease: Boolean = true
     ): Boolean {
         // Read the lease that belongs to THIS tunnel now, so a slow background release can never hit the
@@ -465,8 +464,6 @@ class MainActivity : AppCompatActivity() {
             return false
         }
         onDisconnected() // UI first -- releasing the backend lease below can take a network round trip
-        // The user tapped Disconnect themselves: this is the moment for the interstitial (rate-limited inside AdsManager).
-        if (showAd) AdsManager.showInterstitial(this)
         if (waitForLeaseRelease) {
             releaseActiveRegistrationLease()
         } else {
@@ -730,7 +727,7 @@ class MainActivity : AppCompatActivity() {
         updateActionButton()
         lifecycleScope.launch {
             try {
-                disconnectTunnel("Could not disconnect VPN", showAd = true)
+                disconnectTunnel("Could not disconnect VPN")
             } finally {
                 disconnectInProgress = false
                 updateActionButton()

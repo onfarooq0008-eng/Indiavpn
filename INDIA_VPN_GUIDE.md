@@ -19,7 +19,7 @@ Still unchanged: backend URL `https://api.fastvpnn.pp.ua` (`DEFAULT_BACKEND_API_
 Because the package id is new, this is a **new app** for Google Play and for Yandex Ads:
 
 - Create a new app in Play Console with id `com.indiavpn.fast`. It cannot update an old `com.fastvpnn.app` listing.
-- In the Yandex Partner dashboard, add the app `com.indiavpn.fast` and create its native and interstitial units, then put the new
+- In the Yandex Partner dashboard, add the app `com.indiavpn.fast` and create its native unit, then put the new
   IDs in `app/src/main/java/com/indiavpn/fast/ads/AdConfig.kt`. The current IDs belong to the old app and may not fill for the new one.
 - The Play button on the landing page already points to `id=com.indiavpn.fast`; it shows "Coming soon" until the listing is live.
 - Users of an older `com.fastvpnn.app` install would need to install India VPN as a separate app.

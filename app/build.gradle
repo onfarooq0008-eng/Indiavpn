@@ -41,7 +41,7 @@ android {
         buildConfigField "boolean", "SHOW_PREMIUM", "false"
 
         // ---- Ads: Yandex Mobile Ads SDK only (no mediation, no other ad network SDK in the app) ----
-        // Ad unit IDs (banner / native / interstitial) are in app/src/main/java/com/indiavpn/fast/ads/AdConfig.kt.
+        // Ad unit IDs (native) are in app/src/main/java/com/indiavpn/fast/ads/AdConfig.kt.
     }
 
     signingConfigs {
@@ -109,9 +109,9 @@ configurations.configureEach {
 dependencies {
     // Removed as unused (no code or layout referenced them): constraintlayout, cardview, coordinatorlayout,
     // lifecycle-livedata-ktx, gson. Material already brings in whatever it needs transitively.
-    implementation 'androidx.core:core-ktx:1.17.0'
+    implementation 'androidx.core:core-ktx:1.19.1'
     implementation 'androidx.appcompat:appcompat:1.8.0'
-    implementation 'com.google.android.material:material:1.13.0'
+    implementation 'com.google.android.material:material:1.14.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.2.0'
     implementation 'androidx.drawerlayout:drawerlayout:1.2.0'   // side menu (hamburger)
@@ -127,10 +127,10 @@ dependencies {
 
     // Ads: the plain Yandex Mobile Ads SDK 8 (needs AGP 8.7+, minSdk 21+, compileSdk 35+ -- all met). This is the ONLY
     // ad SDK in the app: no mediation bundle and no partner adapters (AdMob, Start.io, AppLovin, Unity, ...).
-    implementation 'com.yandex.android:mobileads:8.6.0'
+    implementation 'com.yandex.android:mobileads:8.7.0'
 
     // Networking (backend API + ping)
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
 
     // Coroutines
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
