@@ -94,6 +94,8 @@ disconnects), no rewarded ads.
    which `AdsManager.init` passes to Yandex as the consent flag on every launch. The SDK's automatic start is disabled in the manifest,
    so no ad SDK runs before that screen is accepted.
 4. `backend/api/public/app-ads.txt`: paste the line(s) from the Yandex dashboard; redeploy the backend.
+5. Build note: since 8.7.x the SDK is hosted only in Yandex's own Maven repository (`https://ads.maven.yandex.net/`, declared in
+   `settings.gradle`), not on Maven Central. Keep that block, or Gradle fails with "Could not find com.yandex.android:mobileads".
 5. Play Console: Ads declaration = "Yes, contains ads"; Data safety must list the advertising ID (shared with Yandex).
 
 ---
